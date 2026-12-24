@@ -1,0 +1,357 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Helper Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function hasVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+    function emailToKey(email) {
+      return email.lower().replace('[^a-z0-9]', '_');
+    }
+    function isBootstrappedAdmin() {
+      return hasVerifiedEmail() && request.auth.token.email.lower() in [
+        'navidhuadeesha25@gmail.com'
+      ];
+    }
+    function isPoweredByOwner() {
+      return hasVerifiedEmail() && request.auth.token.email.lower() == 'navidhuadeesha25@gmail.com';
+    }
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        hasVerifiedEmail() &&
+        exists(/databases/$(database)/documents/admins/$(emailToKey(request.auth.token.email)))
+      );
+    }
+    function isOrderOwner(data) {
+      return isSignedIn() && (
+        ('buyerUid' in data && data.buyerUid is string && data.buyerUid == request.auth.uid) ||
+        (hasVerifiedEmail() && data.buyerEmail == request.auth.token.email.lower())
+      );
+    }
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidStoreConfig(data) {
+      return data.keys().hasAll([
+          'storeName', 'maintenanceMode', 'maintenanceMessage', 'maintenanceEta',
+          'snowMode', 'theme', 'announcementEnabled', 'announcementText',
+          'socialLinks', 'paymentDetails', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'storeName', 'maintenanceMode', 'maintenanceMessage', 'maintenanceEta',
+          'snowMode', 'theme', 'announcementEnabled', 'announcementText',
+          'announcements', 'announcementBg', 'announcementTextColor',
+          'announcementChristmasMode', 'announcementBgImage',
+          'showPoweredBy', 'categories', 'adminRoles', 'v2rayConfig', 'vpsConfig', 'socialLinks', 'paymentDetails', 'updatedAt'
+        ]) &&
+        isBoundedString(data.storeName, 1, 60) &&
+        data.maintenanceMode is bool &&
+        isBoundedString(data.maintenanceMessage, 0, 500) &&
+        isBoundedString(data.maintenanceEta, 0, 120) &&
+        data.snowMode is bool &&
+        data.theme in ['lime', 'bw', 'cyan', 'discord', 'sakura', 'crimson', 'emerald', 'purple'] &&
+        data.announcementEnabled is bool &&
+        isBoundedString(data.announcementText, 0, 240) &&
+        (!('announcements' in data) || (data.announcements is list && data.announcements.size() <= 15)) &&
+        isOptionalBoundedString(data, 'announcementBg', 40) &&
+        isOptionalBoundedString(data, 'announcementTextColor', 40) &&
+        (!('announcementChristmasMode' in data) || data.announcementChristmasMode is bool) &&
+        isOptionalBoundedString(data, 'announcementBgImage', 250000) &&
+        (!('showPoweredBy' in data) || data.showPoweredBy is bool) &&
+        (!('categories' in data) || (data.categories is list && data.categories.size() <= 30)) &&
+        (!('adminRoles' in data) || data.adminRoles is map) &&
+        (!('v2rayConfig' in data) || data.v2rayConfig is map) &&
+        (!('vpsConfig' in data) || data.vpsConfig is map) &&
+        data.socialLinks is list && data.socialLinks.size() <= 15 &&
+        (data.socialLinks.size() == 0 || data.socialLinks[0] is map) &&
+        data.paymentDetails is map &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'name', 'category', 'image', 'inStock',
+          'priceLkr', 'summary', 'description', 'features', 'variants', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'name', 'category', 'image', 'imageFit', 'imageBg',
+          'badge', 'inStock', 'stockCount', 'priceLkr', 'priceMaxLkr',
+          'summary', 'description', 'features', 'variants', 'bundleId', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isBoundedString(data.slug, 1, 128) &&
+        isBoundedString(data.name, 1, 120) &&
+        isBoundedString(data.category, 1, 64) &&
+        isBoundedString(data.image, 0, 250000) &&
+        data.inStock is bool &&
+        data.priceLkr is number && data.priceLkr >= 0 && data.priceLkr <= 10000000 &&
+        (!('priceMaxLkr' in data) || (data.priceMaxLkr is number && data.priceMaxLkr >= 0 && data.priceMaxLkr <= 10000000)) &&
+        (!('stockCount' in data) || data.stockCount == null || (data.stockCount is number && data.stockCount >= 0 && data.stockCount <= 1000000)) &&
+        (!('imageFit' in data) || data.imageFit in ['cover', 'contain']) &&
+        isOptionalBoundedString(data, 'imageBg', 400) &&
+        (!('badge' in data) || data.badge in ['Best seller', 'Popular', 'New', 'Warranty', 'Rare']) &&
+        isOptionalBoundedString(data, 'bundleId', 128) &&
+        isBoundedString(data.summary, 0, 400) &&
+        data.description is list && data.description.size() <= 20 &&
+        (data.description.size() == 0 || data.description[0] is string) &&
+        data.features is list && data.features.size() <= 20 &&
+        (data.features.size() == 0 || data.features[0] is string) &&
+        data.variants is list && data.variants.size() >= 1 && data.variants.size() <= 20 &&
+        data.variants[0] is map &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'id', 'date', 'totalLkr', 'itemsSummary', 'paymentMethod',
+          'buyerName', 'buyerEmail', 'buyerPhone', 'receiptName', 'receiptType',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'date', 'totalLkr', 'discountLkr', 'redeemCode', 'itemsSummary',
+          'paymentMethod', 'buyerName', 'buyerEmail', 'buyerUid', 'buyerPhone',
+          'discordUser', 'note', 'adminNote', 'receiptName', 'receiptType', 'receiptPreviewUrl',
+          'status', 'messages', 'deliveries', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isBoundedString(data.date, 1, 40) &&
+        data.totalLkr is number && data.totalLkr >= 0 && data.totalLkr <= 10000000 &&
+        (!('discountLkr' in data) || (data.discountLkr is number && data.discountLkr >= 0 && data.discountLkr <= 10000000)) &&
+        isOptionalBoundedString(data, 'redeemCode', 40) &&
+        isBoundedString(data.itemsSummary, 1, 1000) &&
+        isBoundedString(data.paymentMethod, 1, 64) &&
+        isBoundedString(data.buyerName, 1, 120) &&
+        isBoundedString(data.buyerEmail, 3, 180) &&
+        data.buyerEmail == data.buyerEmail.lower() &&
+        data.buyerEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$') &&
+        isOptionalBoundedString(data, 'buyerUid', 128) &&
+        isBoundedString(data.buyerPhone, 5, 40) &&
+        isOptionalBoundedString(data, 'discordUser', 80) &&
+        isOptionalBoundedString(data, 'note', 1000) &&
+        isOptionalBoundedString(data, 'adminNote', 1000) &&
+        isBoundedString(data.receiptName, 1, 200) &&
+        isBoundedString(data.receiptType, 1, 100) &&
+        isOptionalBoundedString(data, 'receiptPreviewUrl', 250000) &&
+        data.status in ['Pending Verification', 'Verified', 'Completed', 'Rejected'] &&
+        (!('messages' in data) || (data.messages is list && data.messages.size() <= 50 && (data.messages.size() == 0 || data.messages[0] is map))) &&
+        (!('deliveries' in data) || (data.deliveries is list && data.deliveries.size() <= 20 && (data.deliveries.size() == 0 || data.deliveries[0] is map))) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTicket(data) {
+      return data.keys().hasAll([
+          'id', 'subject', 'buyerEmail', 'status',
+          'createdAtLabel', 'updatedAtLabel', 'messages', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'subject', 'orderId', 'buyerEmail', 'buyerUid', 'status',
+          'createdAtLabel', 'updatedAtLabel', 'messages', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isBoundedString(data.subject, 1, 180) &&
+        isOptionalBoundedString(data, 'orderId', 128) &&
+        isBoundedString(data.buyerEmail, 3, 180) &&
+        data.buyerEmail == data.buyerEmail.lower() &&
+        data.buyerEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$') &&
+        isOptionalBoundedString(data, 'buyerUid', 128) &&
+        data.status in ['Open', 'In Progress', 'Resolved'] &&
+        isBoundedString(data.createdAtLabel, 1, 40) &&
+        isBoundedString(data.updatedAtLabel, 1, 40) &&
+        data.messages is list && data.messages.size() <= 50 &&
+        (data.messages.size() == 0 || data.messages[0] is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRedeemCode(data) {
+      return data.keys().hasAll([
+          'id', 'code', 'type', 'value', 'maxUses', 'usedCount', 'active', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'code', 'type', 'value', 'maxUses', 'usedCount', 'expiresAt', 'active', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isBoundedString(data.code, 1, 40) &&
+        data.type in ['percent', 'fixed'] &&
+        data.value is number && data.value >= 0 && data.value <= 10000000 &&
+        data.maxUses is number && data.maxUses >= 0 && data.maxUses <= 1000000 &&
+        data.usedCount is number && data.usedCount >= 0 && data.usedCount <= 1000000 &&
+        isOptionalBoundedString(data, 'expiresAt', 20) &&
+        data.active is bool &&
+        isBoundedString(data.createdAt, 1, 40);
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'createdAt']) &&
+        isBoundedString(data.email, 3, 180) &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$') &&
+        data.createdAt is timestamp;
+    }
+
+    // ---- Collection Rules ----
+
+    // Public storefront config (maintenance mode, payment details, theme, social links)
+    match /config/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if false;
+      allow create: if isValidId(configId) &&
+        isValidStoreConfig(incoming()) &&
+        isAdmin() &&
+        incoming().updatedAt == request.time &&
+        (!('showPoweredBy' in incoming()) || incoming().showPoweredBy == true || isPoweredByOwner());
+      allow update: if isValidId(configId) &&
+        isValidStoreConfig(incoming()) &&
+        isAdmin() &&
+        incoming().updatedAt == request.time &&
+        (isPoweredByOwner() || !incoming().diff(existing()).affectedKeys().hasAny(['showPoweredBy']));
+      allow delete: if false;
+    }
+
+    // Public product catalog, admin-managed
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create, update: if isValidId(productId) && isValidProduct(incoming()) && isAdmin() && incoming().id == productId && incoming().updatedAt == request.time;
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // Orders: guests and signed-in buyers may submit; ONLY owner or admin may read PII
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isAdmin() || isOrderOwner(existing()));
+      allow list: if isAdmin() || isOrderOwner(existing());
+      allow create: if isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().id == orderId &&
+        incoming().status == 'Pending Verification' &&
+        !('adminNote' in incoming()) &&
+        !('deliveries' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (!('buyerUid' in incoming()) || (isSignedIn() && incoming().buyerUid == request.auth.uid));
+      allow update: if isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'messages', 'deliveries', 'updatedAt'])) ||
+          (isOrderOwner(existing()) && existing().status != 'Rejected' && incoming().diff(existing()).affectedKeys().hasOnly(['messages', 'updatedAt']))
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Support Tickets: public submit allowed, private reads to owner or admin
+    match /tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (isAdmin() || isOrderOwner(existing()));
+      allow list: if isAdmin() || isOrderOwner(existing());
+      allow create: if isValidId(ticketId) &&
+        isValidTicket(incoming()) &&
+        incoming().id == ticketId &&
+        incoming().status == 'Open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (!('buyerUid' in incoming()) || (isSignedIn() && incoming().buyerUid == request.auth.uid));
+      allow update: if isValidId(ticketId) &&
+        isValidTicket(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'messages', 'updatedAtLabel', 'updatedAt'])) ||
+          (isOrderOwner(existing()) && existing().status != 'Resolved' && incoming().diff(existing()).affectedKeys().hasOnly(['messages', 'updatedAtLabel', 'updatedAt']))
+        );
+      allow delete: if isValidId(ticketId) && isAdmin();
+    }
+
+    // Redeem promo codes: readable for checkout validation, admin-managed
+    match /redeemCodes/{codeId} {
+      allow get: if isValidId(codeId);
+      allow list: if true;
+      allow create, update: if isValidId(codeId) && isValidRedeemCode(incoming()) && isAdmin() && incoming().id == codeId;
+      allow delete: if isValidId(codeId) && isAdmin();
+    }
+
+    // Admin allowlist: only admins manage; signed-in user may check own admin entry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (
+        isAdmin() ||
+        (hasVerifiedEmail() && adminId == emailToKey(request.auth.token.email))
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isValidAdminUser(incoming()) && isAdmin() && adminId == emailToKey(incoming().email) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin() && !(existing().email.lower() in ['navidhuadeesha25@gmail.com']);
+    }
+
+    // Blog / News posts: readable by anyone, admin-managed
+    function isValidBlogPost(data) {
+      return data.keys().hasAll(['id', 'slug', 'title', 'date', 'image', 'excerpt', 'content', 'readTime', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'slug', 'title', 'date', 'image', 'excerpt', 'content', 'readTime', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isBoundedString(data.slug, 1, 140) &&
+        isBoundedString(data.title, 1, 180) &&
+        isBoundedString(data.date, 1, 40) &&
+        isBoundedString(data.image, 0, 250000) &&
+        isBoundedString(data.excerpt, 0, 500) &&
+        isBoundedString(data.readTime, 1, 40) &&
+        data.content is list && data.content.size() <= 30 &&
+        (data.content.size() == 0 || data.content[0] is string) &&
+        data.updatedAt is timestamp;
+    }
+
+    match /blogPosts/{postId} {
+      allow get: if isValidId(postId);
+      allow list: if true;
+      allow create, update: if isValidId(postId) && isValidBlogPost(incoming()) && isAdmin() && incoming().id == postId;
+      allow delete: if isValidId(postId) && isAdmin();
+    }
+
+    // Restock waitlist requests: public submit allowed, admin reads & cleans up
+    function isValidRestockRequest(data) {
+      return data.keys().hasAll(['id', 'productId', 'productName', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'productId', 'productName', 'email', 'discordUser', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.productId) &&
+        isBoundedString(data.productName, 1, 120) &&
+        isBoundedString(data.email, 3, 180) &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$') &&
+        isOptionalBoundedString(data, 'discordUser', 80) &&
+        isBoundedString(data.createdAt, 1, 40);
+    }
+
+    match /restockRequests/{reqId} {
+      allow get, list, delete: if isAdmin();
+      allow create: if isValidId(reqId) && isValidRestockRequest(incoming()) && incoming().id == reqId;
+      allow update: if false;
+    }
+
+    // Connectivity probe path (optional read check)
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+  }
+}

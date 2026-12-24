@@ -1,0 +1,6 @@
+{
+  "name": "MixMart",
+  "description": "Sri Lanka's digital gaming store for Discord Server Boosts, Minecraft Premium Accounts, and Minecraft Capes with Bank Transfer & Ez Cash payment.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

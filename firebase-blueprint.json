@@ -1,0 +1,395 @@
+{
+  "entities": {
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Public storefront configuration including maintenance mode, theme, announcements, social links, and payment instructions.",
+      "type": "object",
+      "properties": {
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "maintenanceMode": {
+          "type": "boolean"
+        },
+        "maintenanceMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "maintenanceEta": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "snowMode": {
+          "type": "boolean"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["lime", "bw", "cyan", "discord", "sakura", "crimson", "emerald", "purple"]
+        },
+        "announcementEnabled": {
+          "type": "boolean"
+        },
+        "announcementText": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "showPoweredBy": {
+          "type": "boolean"
+        },
+        "socialLinks": {
+          "type": "array"
+        },
+        "paymentDetails": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeName",
+        "maintenanceMode",
+        "maintenanceMessage",
+        "maintenanceEta",
+        "snowMode",
+        "theme",
+        "announcementEnabled",
+        "announcementText",
+        "socialLinks",
+        "paymentDetails",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Catalog product item managed by admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["special-deals", "discord", "minecraft", "capes"]
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "inStock": {
+          "type": "boolean"
+        },
+        "priceLkr": {
+          "type": "number"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "description": {
+          "type": "array"
+        },
+        "features": {
+          "type": "array"
+        },
+        "variants": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "name",
+        "category",
+        "image",
+        "inStock",
+        "priceLkr",
+        "summary",
+        "description",
+        "features",
+        "variants",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order submitted from checkout; PII readable only by owner and admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "totalLkr": {
+          "type": "number"
+        },
+        "discountLkr": {
+          "type": "number"
+        },
+        "redeemCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "itemsSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["bank", "ezcash"]
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "buyerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "buyerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "buyerPhone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 40
+        },
+        "discordUser": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "receiptName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "receiptType": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending Verification", "Verified", "Completed", "Rejected"]
+        },
+        "messages": {
+          "type": "array"
+        },
+        "deliveries": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "date",
+        "totalLkr",
+        "itemsSummary",
+        "paymentMethod",
+        "buyerName",
+        "buyerEmail",
+        "buyerPhone",
+        "receiptName",
+        "receiptType",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Buyer support ticket; PII readable only by ticket owner and admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "orderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "buyerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "buyerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Open", "In Progress", "Resolved"]
+        },
+        "createdAtLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAtLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "messages": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "subject",
+        "buyerEmail",
+        "status",
+        "createdAtLabel",
+        "updatedAtLabel",
+        "messages",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RedeemCode": {
+      "title": "RedeemCode",
+      "description": "Promo discount code managed by admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "type": {
+          "type": "string",
+          "enum": ["percent", "fixed"]
+        },
+        "value": {
+          "type": "number"
+        },
+        "maxUses": {
+          "type": "number"
+        },
+        "usedCount": {
+          "type": "number"
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["id", "code", "type", "value", "maxUses", "usedCount", "active", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin email record.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Public storefront configuration including maintenance mode and payment details."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Store product catalog."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders and receipts metadata."
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Support tickets between buyers and admins."
+    },
+    "/redeemCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/RedeemCode" },
+      "description": "Promo codes validated at checkout."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized administrator email allowlist."
+    }
+  }
+}
